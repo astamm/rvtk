@@ -64,15 +64,15 @@ jobs:
       # setup-deps installs dependencies with install-quarto: false.  Install
       # the quarto CLI explicitly so the vignette rebuild during R CMD check
       # works (same action r-lib's setup-r-dependencies uses for install-quarto).
-      # The quarto action needs jq + wget, which rhub's Ubuntu/CentOS-based
+      # The quarto action needs jq + wget + sudo, which rhub's Ubuntu/CentOS-based
       # clang containers do not ship.
-      - name: Install jq + wget for the Quarto action
+      - name: Install jq + wget + sudo for the Quarto action
         shell: sh
         run: |
           if command -v apt-get > /dev/null 2>&1; then
-            apt-get update -y && apt-get install -y jq wget
+            apt-get update -y && apt-get install -y jq wget sudo
           elif command -v yum > /dev/null 2>&1; then
-            yum install -y jq wget
+            yum install -y jq wget sudo
           else
             echo "No apt-get/yum found in rhub container; cannot install jq" >&2
             exit 1
