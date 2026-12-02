@@ -259,15 +259,16 @@ jobs:
     steps:
       # CRAN does not publish a container for r-devel-linux-x86_64-fedora-clang
       # (that flavor runs on Fedora machines).  fedora:latest is Fedora's own
-      # rolling-current image: its clang (23.x as of Fedora 43) matches the
-      # clang 23.1.6 CRAN's flavor reported at the riot 1.2.1 failure.
+      # rolling-current image; the job prints the actual clang version it ran
+      # against (CRAN's flavor reported clang 23.1.6 at the riot 1.2.1 failure).
       - name: Install git, R, clang, libc++
         shell: sh
         run: |
           dnf install -y --setopt=install_weak_deps=False \
             git-core curl ca-certificates \
             R-core R-core-devel R-devel \
-            clang libc++-devel make gcc gcc-c++
+            clang libcxx-devel make gcc gcc-c++
+          clang --version | head -1
 
       - name: Checkout $GITHUB_SHA
         shell: bash
