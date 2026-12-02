@@ -302,9 +302,19 @@ jobs:
         shell: bash
         run: |
           test "$(uname -m)" = "x86_64"
-          echo 'CXX=clang++ -stdlib=libc++' >> /etc/R/Makevars
-          echo 'CXX17=clang++ -stdlib=libc++' >> /etc/R/Makevars
-          echo 'CC=clang' >> /etc/R/Makevars
+          # Fedora's R ships config under /usr/lib64/R/etc, not /etc/R, so the
+          # site Makevars path from Ubuntu images does not apply.  The user
+          # Makevars (~/.R/Makevars) is read by every R install; same effect as
+          # the R_MAKEVARS_USER export in downstream-check's libcxx leg.
+          mkdir -p "$HOME/.R"
+          cat > "$HOME/.R/Makevars" << 'EOF'
+          CXX=clang++ -stdlib=libc++
+          CXX11=clang++ -stdlib=libc++
+          CXX14=clang++ -stdlib=libc++
+          CXX17=clang++ -stdlib=libc++
+          CXX20=clang++ -stdlib=libc++
+          CC=clang
+          EOF
           R CMD config CXX17
           R CMD INSTALL rvtk_*.tar.gz 2>&1 | tee /tmp/rvtk-install.log
           grep -q "vtk-9.7.2-linux-x86_64-libcxx.tar.gz" /tmp/rvtk-install.log

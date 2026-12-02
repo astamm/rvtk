@@ -30,7 +30,12 @@ vtk_detect_from_prefix() {
 
     ## Unversioned include directory (vtk/)
     if test -d "${_prefix}/include/vtk"; then
+        ## Prefer the quick header (VTK >= 9.x); fall back to the classic
+        ## vtkVersion.h — both carry the VTK_MAJOR/MINOR_VERSION defines.
         _hdr="${_prefix}/include/vtk/vtkVersionQuick.h"
+        if test ! -f "${_hdr}"; then
+            _hdr="${_prefix}/include/vtk/vtkVersion.h"
+        fi
         if test -f "${_hdr}"; then
             _major="$(grep '#define VTK_MAJOR_VERSION' "${_hdr}" | awk '{print $3}')"
             _minor="$(grep '#define VTK_MINOR_VERSION' "${_hdr}" | awk '{print $3}')"
@@ -40,6 +45,10 @@ vtk_detect_from_prefix() {
                         | grep -qx "${_min}"; then
                     vtk_version_suffix=""
                     vtk_include_dir="${_prefix}/include/vtk"
+                    # The suffix is empty for an unversioned include dir, so
+                    # configure cannot derive the version later; hand it over
+                    # (e.g. "9.5") for VTK_VERSION.
+                    vtk_version="${_det}"
                     return 0
                 fi
                 return 1
