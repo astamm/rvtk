@@ -15,8 +15,15 @@
 #                  CRAN's linux-arm64 checker runs, on an arm64 runner
 #   musl-alpine  – ghcr.io/bastistician/rcheck-musl:latest, a from-source R
 #                  built against musl on Alpine
+#   fedora-clang – a real Fedora container (no CRAN-fedora image is published)
+#                  replicating the r-devel-linux-x86_64-fedora-clang toolchain:
+#                  Fedora's clang with libc++.  CRAN's flavor builds packages
+#                  with clang defaulting to libc++, which cannot dlopen a
+#                  GCC/libstdc++-built archive (the riot 1.2.1 ERROR:
+#                  `__try_use_facet` / `__cxa_call_terminate`); this job proves
+#                  rvtk picks the libc++ archive and links/runs on that ABI.
 #
-# Both images are container-only (no Node; the rcheckserver image ships no git
+# The images are container-only (no Node; the rcheckserver image ships no git
 # and no bash), so checkout is a plain `git fetch` of $GITHUB_SHA rather than
 # actions/checkout@v6.  pak is deliberately not used: base R's R CMD build /
 # INSTALL plus a source install of tinytest exercise the same code path CRAN
@@ -241,3 +248,116 @@ jobs:
           test "$(./smoke)" = "VTK 9.7.2"
           Rscript --vanilla -e 'stopifnot(identical(rvtk::VtkVersion(), "9.7.2"))'
           echo "link + run OK on musl"
+
+  fedora-clang:
+    name: Linux x86_64 Fedora clang + libc++ (fedora-clang flavor)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container:
+      image: fedora:latest
+
+    steps:
+      # CRAN does not publish a container for r-devel-linux-x86_64-fedora-clang
+      # (that flavor runs on Fedora machines).  fedora:latest is Fedora's own
+      # rolling-current image: its clang (23.x as of Fedora 43) matches the
+      # clang 23.1.6 CRAN's flavor reported at the riot 1.2.1 failure.
+      - name: Install git, R, clang, libc++
+        shell: sh
+        run: |
+          dnf install -y --setopt=install_weak_deps=False \
+            git-core curl ca-certificates \
+            R-core R-core-devel R-devel \
+            clang libc++-devel make gcc gcc-c++
+
+      - name: Checkout $GITHUB_SHA
+        shell: bash
+        run: |
+          git config --global --add safe.directory '*'
+          git init -q
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q --depth 1 origin "${GITHUB_SHA}"
+          git checkout -q --detach FETCH_HEAD
+          git rev-parse --short HEAD
+
+      - name: Install tinytest from source
+        shell: bash
+        run: |
+          Rscript --vanilla -e 'options(timeout = 600); install.packages("tinytest", repos = "https://cloud.r-project.org")'
+
+      - name: Build source tarball
+        shell: bash
+        run: R CMD build --no-build-vignettes --no-manual .
+
+      # Force the same compiler R package builds use on the CRAN flavor.
+      # Fedora's R is configured with generic CXX1X/CXX17; stock Fedora
+      # installs libstdc++ headers with clang, so clang's no-flag default is
+      # libstdc++ here, not libc++ as on CRAN's machine.  Pinning
+      # 'clang++ -stdlib=libc++' via R's Makevars (as the existing
+      # downstream-check libcxx leg does with R_MAKEVARS_USER) replicates
+      # CRAN's clang+libc++ ABI while keeping the probe deterministic; R CMD
+      # install runs configure with Makevars' CXX, which is how rvtk's stdlib
+      # detection selects the libcxx archive.
+      - name: Install and assert the libc++ archive was chosen
+        shell: bash
+        run: |
+          test "$(uname -m)" = "x86_64"
+          echo 'CXX=clang++ -stdlib=libc++' >> /etc/R/Makevars
+          echo 'CXX17=clang++ -stdlib=libc++' >> /etc/R/Makevars
+          echo 'CC=clang' >> /etc/R/Makevars
+          R CMD config CXX17
+          R CMD INSTALL rvtk_*.tar.gz 2>&1 | tee /tmp/rvtk-install.log
+          grep -q "vtk-9.7.2-linux-x86_64-libcxx.tar.gz" /tmp/rvtk-install.log
+          Rscript --vanilla -e '
+            stopifnot(identical(rvtk:::read_vtk_conf()[["VTK_STDLIB"]], "libc++"))
+          '
+
+      - name: Run the rvtk tinytest suite
+        shell: bash
+        run: |
+          Rscript --vanilla -e '
+            res <- tinytest::test_package("rvtk")
+            df <- as.data.frame(res)
+            if (!nrow(df) || !all(as.logical(df[["result"]]))) quit(status = 1L)
+            cat("rvtk tinytest OK:", nrow(df), "tests\n")
+          '
+
+      - name: Compile, link, and run C++ against the real libc++ archives
+        shell: bash
+        run: |
+          set -e
+          mkdir -p /tmp/smoke && cd /tmp/smoke
+          cat > smoke.cpp <<'EOF'
+          #include <vtkVersion.h>
+          #include <vtkNew.h>
+          #include <vtkPolyDataReader.h>
+          #include <vtkPLYReader.h>
+          #include <cstdio>
+          #include <cstdlib>
+
+          int main() {
+            vtkNew<vtkPolyDataReader> poly;
+            std::printf("VTK %s\n", vtkVersion::GetVTKVersion());
+            return 0;
+          }
+          EOF
+
+          CPPFLAGS="$(Rscript --vanilla -e 'rvtk::CppFlags()')"
+          LDFLAGS="$(Rscript --vanilla -e 'rvtk::LdFlags()')"
+          test -n "${CPPFLAGS}" && test -n "${LDFLAGS}"
+          # Assert the bundled archive is ABI-clean: libvtkscn is the archive
+          # that carried libstdc++ weak refs on the fedora-clang failure.
+          Rscript --vanilla -e '
+            prebuilt <- system.file("prebuilt", package = "rvtk")
+            scn <- list.files(file.path(prebuilt, "lib"), pattern = "vtkscn.*\\.a$", full.names = TRUE)
+            out <- system2("nm", c("-C", shQuote(scn)), stdout = TRUE)
+            bad <- grep("__try_use_facet|__cxa_call_terminate", out, value = TRUE)
+            if (length(bad)) {
+              cat(head(bad, 5), sep = "\n")
+              stop("libc++-built archive is contaminated with libstdc++ ABI symbols")
+            }
+          '
+          clang++ -stdlib=libc++ -std=c++17 ${CPPFLAGS} -c smoke.cpp -o smoke.o
+          clang++ -stdlib=libc++ smoke.o ${LDFLAGS} -o smoke
+          test "$(./smoke)" = "VTK 9.7.2"
+          Rscript --vanilla -e 'stopifnot(identical(rvtk::VtkVersion(), "9.7.2"))'
+          echo "link + run OK on Fedora clang + libc++"
