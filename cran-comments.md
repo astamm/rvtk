@@ -30,10 +30,18 @@ version update; not a resubmission of a previously rejected package).
 
 ## Check results
 
-0 errors | 0 warnings | 0 notes.
+Local `R CMD check --as-cran --no-manual` on the submission tarball
+(R 4.6.2, macOS arm64): 0 errors | 0 warnings | 1 NOTE (pandoc not
+installed locally; CRAN's check machines ship pandoc, so this note does not
+apply there).
 
 * `R CMD check` passes on the full CI matrix (macOS arm64/x86_64, Windows,
   Linux release/oldrel/devel — system, pre-built, and shared VTK).
+* The fedora-clang ABI fix is validated end to end: the CI `fedora-clang`
+  leg checks the package with clang + libc++ and asserts the libc++ archive
+  is selected, and an R-hub `clang23` run on R-devel that replicates CRAN's
+  clang 23.1.7 / libc++ setup reports `Status: OK` on the full check, with
+  tests and vignettes passing.
 * Pre-built-archive audits run in the exact containers CRAN uses for
   linux-arm64 and musl (Alpine): install the source tarball, assert the
   correct archive is selected, run the test suite, and compile/link/run a
@@ -42,6 +50,9 @@ version update; not a resubmission of a previously rejected package).
   asserted `minos 13.0`, libc++ archive asserted free of libstdc++-ABI
   symbols.
 * R-hub CRAN checks run at each release candidate.
+* The downstream package workflow (`downstream-check`) and the `riot-check`
+  workflow (CRAN's failing checks for riot against this release) are green
+  on main.
 
 ## Notes
 
@@ -50,6 +61,17 @@ version update; not a resubmission of a previously rejected package).
   GitHub release when no suitable system VTK is found (a documented
   requirement since v0.1.0); the relevant CRAN platforms are exercised on
   every push via the `prebuilt-audit` workflow.
+
+## Submission notes (v0.3.0)
+
+* Submission tarball: `rvtk_0.3.0.tar.gz`, built and checked locally
+  (0 errors, 0 warnings, 1 pandoc-related NOTE; see above).
+* The reviewer and maintainer notes below retain the 0.2.0 rhub findings
+  for traceability; every issue listed there shipped fixed in 0.3.0.
+* CI status on main (commit `ebf1443d2a`, merge of the final fix):
+  all workflows green, including `prebuilt-audit` (Fedora clang + libc++
+  leg), `R-CMD-check`, `riot-check`, and `downstream-check`.
+* Tag `v0.3.0` only after CRAN approves this submission.
 
 ## Resubmission notes (v0.2.0, post-Rhub — retained for reference)
 
