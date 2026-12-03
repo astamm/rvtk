@@ -701,9 +701,17 @@ jobs:
           retention-days: 7
 
   # ── Linux aarch64 ─────────────────────────────────────────────────────────
+  # Built on ubuntu-22.04-arm (GCC 11 / glibc 2.35), NOT ubuntu-24.04-arm.
+  # tractoverse/riot#27: linking an archive built with GCC 13 / glibc 2.39
+  # into a package on Ubuntu 22.04 failed to load with an undefined libstdc++
+  # internal symbol (`__try_use_facet`).  Building on the oldest LTS baseline
+  # GitHub hosts an arm64 runner for keeps a single archive loadable on
+  # 22.04 AND 24.04 (a newer runtime loads older-compiled objects; not vice
+  # versa).  Bump the `-u2204` cache-key suffix when the baseline changes so
+  # archives built on another distro cannot be reused.
   build-linux-aarch64:
-    name: Linux aarch64
-    runs-on: ubuntu-24.04-arm
+    name: Linux aarch64 (ubuntu-22.04 baseline)
+    runs-on: ubuntu-22.04-arm
     steps:
       - uses: actions/checkout@v6
 
@@ -712,7 +720,7 @@ jobs:
         uses: actions/cache@v5
         with:
           path: install
-          key: vtk-${{ env.VTK_VERSION }}-${{ env.VTK_MODULE_SET }}-linux-aarch64${{ inputs.force_rebuild == 'true' && format('-bust-{0}', github.run_id) || '' }}
+          key: vtk-${{ env.VTK_VERSION }}-${{ env.VTK_MODULE_SET }}-linux-aarch64-u2204${{ inputs.force_rebuild == 'true' && format('-bust-{0}', github.run_id) || '' }}
 
       - name: Install build dependencies
         if: steps.cache.outputs.cache-hit != 'true'
