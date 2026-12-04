@@ -2,6 +2,10 @@
 *.Rcheck/
 *.tar.gz
 *.zip
+
+# Compiled objects from src/ (the package now requires compilation)
+src/*.o
+src/*.so
 inst/vtk.conf
 inst/vtk_modules.txt
 windows/

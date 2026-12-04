@@ -221,6 +221,7 @@ VTK_LIBS=${vtk_libs}
 VTK_INCLUDE_DIR=${vtk_include_dir_win}
 VTK_LINK=${vtk_link_type}
 VTK_DLL_DIR=${vtk_dll_dir_win}
+VTK_ARCH=windows
 EOF
 
 # Record the modules available in this system VTK installation.  This mirrors
