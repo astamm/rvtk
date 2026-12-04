@@ -182,7 +182,7 @@ jobs:
             build-essential gfortran \
             libbz2-dev liblzma-dev libpcre2-dev libcurl4-openssl-dev \
             libssl-dev libxml2-dev libxt-dev \
-            libreadline-dev tzdata
+            libreadline-dev tzdata zlib1g-dev
 
       - name: Build and install R from source
         shell: bash
