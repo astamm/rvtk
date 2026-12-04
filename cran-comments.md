@@ -1,3 +1,30 @@
+## Development version (0.3.0.9000)
+
+This is the current development version on `main` (ahead of the submitted
+v0.3.0). It is not yet submitted to CRAN.
+
+Changes since the v0.3.0 submission, in response to tractoverse/riot#27
+(riot failing to install on arm64 Ubuntu and to load on Ubuntu 22.04):
+
+* **`NeedsCompilation` is now `yes`.** Previously `no`, the package depended
+  on CPU-family-specific pre-built VTK static libraries downloaded at install
+  time; Debian/r2u treat "no compilation" as "build once", so arm64 received
+  the amd64-built package and riot failed at install time. The package now
+  ships a minimal C source file with `R_init_rvtk` registration, forcing
+  per-architecture builds so the correct archive is selected at install time.
+* **The linux-aarch64 pre-built archive is rebuilt on an Ubuntu 22.04
+  baseline** (GCC 11 / glibc 2.35) instead of 24.04 (GCC 13 / glibc 2.39),
+  fixing the `_ZSt15__try_use_facetISt11__timepunctIcEEPKT_RKSt6locale`
+  undefined-symbol load failure on Ubuntu 22.04. The rebuilt archive is
+  republished on the v9.7.2 GitHub release.
+* **The `prebuilt-audit` workflow gained an `arm64-ubuntu2204` leg** that
+  builds R from source in an `ubuntu:22.04` container, installs the source
+  tarball, asserts the aarch64 archive is selected, runs the test suite, and
+  links several VTK readers.
+
+CI on the fix branch (`fix/riot27-needs-compilation`, PR #33) is green:
+`R-CMD-check`, `riot-check`, `downstream-check`, and `prebuilt-audit` all pass.
+
 ## Update
 
 This is a submission of the package update from v0.2.0 to v0.3.0 (a regular
@@ -56,11 +83,14 @@ apply there).
 
 ## Notes
 
-* `NeedsCompilation: no`; the installed package contains no compiled code.
-  Pre-built VTK 9.7.2 static libraries are downloaded at install time from a
-  GitHub release when no suitable system VTK is found (a documented
-  requirement since v0.1.0); the relevant CRAN platforms are exercised on
-  every push via the `prebuilt-audit` workflow.
+* `NeedsCompilation: yes` (since the 0.3.0.9000 development cycle, in
+  response to tractoverse/riot#27): the package ships a minimal C source file
+  with an `R_init_rvtk` entry point, so packagers build per architecture and
+  the install-time `configure` script selects the correct pre-built VTK 9.7.2
+  static libraries (downloaded from a GitHub release when no suitable system
+  VTK is found, a documented requirement since v0.1.0). The relevant CRAN
+  platforms plus an arm64 Ubuntu 22.04 container are exercised on every push
+  via the `prebuilt-audit` workflow.
 
 ## Submission notes (v0.3.0)
 
