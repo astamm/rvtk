@@ -603,10 +603,19 @@ jobs:
           path: vtk-${{ env.VTK_VERSION }}-darwin-x86_64.tar.gz
           retention-days: 7
 
-  # ── Linux x86_64 ───────────────────────────────────────────────────────────
+  # ── Linux x86_64 ─────────────────────────────────────────────────────────
+  # Built on ubuntu-22.04 (GCC 11 / glibc 2.35), NOT ubuntu-24.04.
+  # tractoverse/riot#27 (and eddelbuettel's report on 1.2.2): linking an
+  # archive built with GCC 13 / glibc 2.39 into a package on Ubuntu 22.04
+  # failed to load with an undefined libstdc++ internal symbol
+  # (`__try_use_facet`).  Building on the oldest LTS baseline GitHub hosts
+  # keeps a single archive loadable on 22.04 AND 24.04 (a newer runtime
+  # loads older-compiled objects; not vice versa).  Bump the `-u2204`
+  # cache-key suffix when the baseline changes so archives built on another
+  # distro cannot be reused.
   build-linux:
-    name: Linux x86_64
-    runs-on: ubuntu-latest
+    name: Linux x86_64 (ubuntu-22.04 baseline)
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v6
 
@@ -615,7 +624,7 @@ jobs:
         uses: actions/cache@v5
         with:
           path: install
-          key: vtk-${{ env.VTK_VERSION }}-${{ env.VTK_MODULE_SET }}-linux-x86_64${{ inputs.force_rebuild == 'true' && format('-bust-{0}', github.run_id) || '' }}
+          key: vtk-${{ env.VTK_VERSION }}-${{ env.VTK_MODULE_SET }}-linux-x86_64-u2204${{ inputs.force_rebuild == 'true' && format('-bust-{0}', github.run_id) || '' }}
 
       - name: Install build dependencies
         if: steps.cache.outputs.cache-hit != 'true'
