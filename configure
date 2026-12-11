@@ -14,6 +14,14 @@ VTK_MIN_SUFFIX="$(echo "${VTK_MIN_VERSION}" | sed 's/\([0-9]*\)\.\([0-9]*\)\..*/
 # ---------------------------------------------------------------------------
 . tools/vtk-detect.sh
 
+# Normalised documenting architecture, recorded in vtk.conf as VTK_ARCH so
+# the exact binary a build resolved to is auditable (tractoverse/riot#27).
+_arch_norm="$(uname -m)"
+case "${_arch_norm}" in
+    arm64|aarch64) _arch_norm="arm64" ;;
+    x86_64|amd64)  _arch_norm="x86_64" ;;
+esac
+
 # ---------------------------------------------------------------------------
 # Unix-specific build-flag helper
 # ---------------------------------------------------------------------------
@@ -245,6 +253,7 @@ VTK_VERSION=${vtk_version}
 VTK_SUFFIX=${_sfx}
 VTK_PREBUILT=yes
 VTK_STDLIB=${vtk_stdlib}
+VTK_ARCH=${_arch_norm}
 CONF
 
         # Install the module list shipped in the archive.  available_modules()
@@ -286,6 +295,7 @@ VTK_VERSION=${vtk_version}
 VTK_CPPFLAGS=${vtk_cppflags}
 VTK_LIBS=${vtk_libs}
 VTK_INCLUDE_DIR=${vtk_include_dir}
+VTK_ARCH=${_arch_norm}
 EOF
 
 # Record the modules available in this system VTK installation.  This mirrors
