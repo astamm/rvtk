@@ -2,7 +2,36 @@
 
 ## rvtk (development version)
 
+#### Bug fixes
+
+- **The package now requires compilation (`NeedsCompilation: yes`).**
+  rvtk ships CPU-family-dependent static VTK libraries (the pre-built
+  fallback), but `NeedsCompilation: no` made package managers treat it
+  as portable and reuse one architecture’s build everywhere, which broke
+  arm64 installs (tractoverse/riot#27). A minimal native routine in
+  `src/rvtk.c` forces every architecture to run `configure` and link the
+  architecture-specific pre-built archives.
+
+#### Internal changes
+
+- `configure` records the normalized host architecture as `VTK_ARCH` in
+  `vtk.conf`, so the exact binary a build resolved to is auditable
+  ([`rvtk::VtkVersion()`](https://astamm.github.io/rvtk/reference/VtkVersion.md)/[`available_modules()`](https://astamm.github.io/rvtk/reference/available_modules.md)
+  diagnostics).
+- The pre-built **Linux aarch64** archive is now built on an
+  `ubuntu-22.04-arm` runner (GCC 11 / glibc 2.35) instead of
+  `ubuntu-24.04-arm`. Linking the previous GCC 13 / glibc 2.39-built
+  archive into a package on Ubuntu 22.04 failed to load with an
+  undefined libstdc++ internal symbol (`__try_use_facet`,
+  tractoverse/riot#27).
+- New `prebuilt-audit` leg `arm64-ubuntu2204` builds R from source
+  inside `ubuntu:22.04` on an arm64 runner and proves the whole chain
+  (rvtk install, C++ compile/link/run) on the exact platform that
+  failed.
+
 ## rvtk 0.3.0
+
+CRAN release: 2026-12-03
 
 #### New features
 
