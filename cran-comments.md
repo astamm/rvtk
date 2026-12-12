@@ -1,10 +1,11 @@
-## Development version (0.3.0.9000)
+## Resubmission
 
-This is the current development version on `main` (ahead of the submitted
-v0.3.0). It is not yet submitted to CRAN.
+This is a resubmission of the package update from v0.3.0 to v0.3.1 (a regular
+version update; not a resubmission of a previously rejected package).
 
-Changes since the v0.3.0 submission, in response to tractoverse/riot#27
-(riot failing to install on arm64 Ubuntu and to load on Ubuntu 22.04):
+Changes since v0.3.0, responding to reports of load-time undefined-symbol
+failures on Ubuntu 22.04 (tractoverse/riot#27) and a link-time warning on
+CRAN's `r-release-macos-x86_64` flavor:
 
 * **`NeedsCompilation` is now `yes`.** Previously `no`, the package depended
   on CPU-family-specific pre-built VTK static libraries downloaded at install
@@ -12,18 +13,30 @@ Changes since the v0.3.0 submission, in response to tractoverse/riot#27
   the amd64-built package and riot failed at install time. The package now
   ships a minimal C source file with `R_init_rvtk` registration, forcing
   per-architecture builds so the correct archive is selected at install time.
-* **The linux-aarch64 pre-built archive is rebuilt on an Ubuntu 22.04
+* **The pre-built linux-aarch64 archive is rebuilt on an Ubuntu 22.04
   baseline** (GCC 11 / glibc 2.35) instead of 24.04 (GCC 13 / glibc 2.39),
   fixing the `_ZSt15__try_use_facetISt11__timepunctIcEEPKT_RKSt6locale`
   undefined-symbol load failure on Ubuntu 22.04. The rebuilt archive is
   republished on the v9.7.2 GitHub release.
+* **The pre-built linux-x86_64 archive is likewise rebuilt on Ubuntu 22.04**
+  (GCC 11 / glibc 2.35) instead of `ubuntu-latest` (GCC 13 / glibc 2.39).
+  The x86_64 twin of the same defect caused the same
+  `__try_use_facet`-style load failure on Ubuntu 22.04 (the platform CRAN
+  checks report against). The rebuilt archive is republished on the v9.7.2
+  GitHub release.
+* **The pre-built macOS x86_64 archive is rebuilt with
+  `-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0`** instead of 13.0, so it links into
+  packages built for macOS 11 (CRAN's `r-release-macos-x86_64` flavor, which
+  builds R with a 11.0 deployment target). The arm64 archive stays at 13.0.
 * **The `prebuilt-audit` workflow gained an `arm64-ubuntu2204` leg** that
   builds R from source in an `ubuntu:22.04` container, installs the source
   tarball, asserts the aarch64 archive is selected, runs the test suite, and
   links several VTK readers.
 
-CI on the fix branch (`fix/riot27-needs-compilation`, PR #33) is green:
-`R-CMD-check`, `riot-check`, `downstream-check`, and `prebuilt-audit` all pass.
+CI on the fix branches (PRs #33 and #34) is green: `R-CMD-check`,
+`riot-check`, `downstream-check`, and `prebuilt-audit` all pass, and the
+rebuilt archives are exercised end to end by the same CI that runs on every
+push to `main`.
 
 ## Update
 
@@ -74,8 +87,8 @@ apply there).
   correct archive is selected, run the test suite, and compile/link/run a
   C++ smoke program against the real archives.
 * Archive build gates: whole-archive link check, macOS deployment target
-  asserted `minos 13.0`, libc++ archive asserted free of libstdc++-ABI
-  symbols.
+  asserted per job (`minos 11.0` for x86_64, `minos 13.0` for arm64), libc++
+  archive asserted free of libstdc++-ABI symbols.
 * R-hub CRAN checks run at each release candidate.
 * The downstream package workflow (`downstream-check`) and the `riot-check`
   workflow (CRAN's failing checks for riot against this release) are green
@@ -83,7 +96,7 @@ apply there).
 
 ## Notes
 
-* `NeedsCompilation: yes` (since the 0.3.0.9000 development cycle, in
+* `NeedsCompilation: yes` (since the 0.3.1 development cycle, in
   response to tractoverse/riot#27): the package ships a minimal C source file
   with an `R_init_rvtk` entry point, so packagers build per architecture and
   the install-time `configure` script selects the correct pre-built VTK 9.7.2
@@ -91,6 +104,17 @@ apply there).
   VTK is found, a documented requirement since v0.1.0). The relevant CRAN
   platforms plus an arm64 Ubuntu 22.04 container are exercised on every push
   via the `prebuilt-audit` workflow.
+
+## Submission notes (v0.3.1)
+
+* Submission tarball: `rvtk_0.3.1.tar.gz`, built and checked locally
+  (0 errors, 0 warnings; see the check results above).
+* The v9.7.2 GitHub release assets were rebuilt and republished as part of
+  this release: linux x86_64 and aarch64 archives on the Ubuntu 22.04
+  baseline, and the macOS x86_64 archive with a 11.0 deployment target.
+  All three `prebuilt-audit` legs (arm64-ubuntu2204, fedora-clang,
+  alpine-musl) pass against the published archives.
+* Tag `v0.3.1` only after CRAN approves this submission.
 
 ## Submission notes (v0.3.0)
 
