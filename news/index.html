@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">rvtk</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -43,17 +43,19 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="development version" id="rvtk-development-version">rvtk (development version)<a class="anchor" aria-label="anchor" href="#rvtk-development-version"></a></h2>
+<h2 class="pkg-version" data-toc-text="0.3.1" id="rvtk-031">rvtk 0.3.1<a class="anchor" aria-label="anchor" href="#rvtk-031"></a></h2>
 <div class="section level4">
-<h4 id="bug-fixes-development-version">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-development-version"></a></h4>
+<h4 id="bug-fixes-0-3-1">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-0-3-1"></a></h4>
 <ul><li>
 <strong>The package now requires compilation (<code>NeedsCompilation: yes</code>).</strong> rvtk ships CPU-family-dependent static VTK libraries (the pre-built fallback), but <code>NeedsCompilation: no</code> made package managers treat it as portable and reuse one architecture’s build everywhere, which broke arm64 installs (tractoverse/riot#27). A minimal native routine in <code>src/rvtk.c</code> forces every architecture to run <code>configure</code> and link the architecture-specific pre-built archives.</li>
 </ul></div>
 <div class="section level4">
-<h4 id="internal-changes-development-version">Internal changes<a class="anchor" aria-label="anchor" href="#internal-changes-development-version"></a></h4>
+<h4 id="internal-changes-0-3-1">Internal changes<a class="anchor" aria-label="anchor" href="#internal-changes-0-3-1"></a></h4>
 <ul><li>
 <code>configure</code> records the normalized host architecture as <code>VTK_ARCH</code> in <code>vtk.conf</code>, so the exact binary a build resolved to is auditable (<code><a href="../reference/VtkVersion.html">rvtk::VtkVersion()</a></code>/<code><a href="../reference/available_modules.html">available_modules()</a></code> diagnostics).</li>
 <li>The pre-built <strong>Linux aarch64</strong> archive is now built on an <code>ubuntu-22.04-arm</code> runner (GCC 11 / glibc 2.35) instead of <code>ubuntu-24.04-arm</code>. Linking the previous GCC 13 / glibc 2.39-built archive into a package on Ubuntu 22.04 failed to load with an undefined libstdc++ internal symbol (<code>__try_use_facet</code>, tractoverse/riot#27).</li>
+<li>The pre-built <strong>Linux x86_64</strong> archive is likewise rebuilt on <code>ubuntu-22.04</code> (GCC 11 / glibc 2.35) instead of <code>ubuntu-latest</code> (GCC 13 / glibc 2.39). The x86_64 twin of the same defect caused the same <code>__try_use_facet</code>-style load failure on Ubuntu 22.04 (tractoverse/riot#27). The archive is republished on the v9.7.2 GitHub release.</li>
+<li>The pre-built <strong>macOS x86_64</strong> archive is now built with <code>-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0</code> instead of 13.0, so it links when R is built for macOS 11 (CRAN’s <code>r-release-macos-x86_64</code> flavor); the arm64 archive stays at 13.0. The build workflow threads the deployment target through per-job <code>MACOS_DEPLOYMENT_TARGET</code> and asserts the resulting <code>minos</code> before packaging.</li>
 <li>New <code>prebuilt-audit</code> leg <code>arm64-ubuntu2204</code> builds R from source inside <code>ubuntu:22.04</code> on an arm64 runner and proves the whole chain (rvtk install, C++ compile/link/run) on the exact platform that failed.</li>
 </ul></div>
 </div>
