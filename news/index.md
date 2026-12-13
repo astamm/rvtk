@@ -2,6 +2,8 @@
 
 ## rvtk 0.3.1
 
+CRAN release: 2026-12-12
+
 #### Bug fixes
 
 - **The package now requires compilation (`NeedsCompilation: yes`).**
