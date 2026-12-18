@@ -8,7 +8,7 @@
 ## Citation
 
 Source:
-[`DESCRIPTION`](https://github.com/astamm/rvtk/blob/v0.3.1/DESCRIPTION)
+[`DESCRIPTION`](https://github.com/astamm/rvtk/blob/main/DESCRIPTION)
 
 Stamm A (2026). *rvtk: Bindings for the Visualization Toolkit ('VTK')*.
 R package version 0.3.1, <https://github.com/astamm/rvtk>.
