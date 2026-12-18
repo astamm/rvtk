@@ -821,18 +821,9 @@ jobs:
   # when `R CMD config CXX` targets libc++ (see tools/vtk-detect.sh), mirroring
   # the GCC build-linux job module-for-module so the two archives are
   # interchangeable except for the C++ runtime they embed.
-  #
-  # Built on ubuntu-22.04 (clang 14 / libc++ 14), NOT ubuntu-24.04 (clang 18 /
-  # libc++ 18).  Same rationale as build-linux: the archive is consumed by
-  # clang/libc++ toolchains on distros older than the newest Ubuntu LTS, and a
-  # newer libc++ runtime loads objects built against an older one, not vice
-  # versa.  Building on the oldest LTS baseline GitHub hosts keeps the embedded
-  # libc++ runtime loadable everywhere.  Bump the `-u2204` cache-key suffix
-  # when the baseline changes so archives built on another distro cannot be
-  # reused.
   build-linux-libcxx:
-    name: Linux x86_64 libc++ (ubuntu-22.04 baseline)
-    runs-on: ubuntu-22.04
+    name: Linux x86_64 libc++ (clang)
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
 
@@ -841,7 +832,7 @@ jobs:
         uses: actions/cache@v5
         with:
           path: install
-          key: vtk-${{ env.VTK_VERSION }}-${{ env.VTK_MODULE_SET }}-linux-x86_64-libcxx-u2204${{ inputs.force_rebuild == 'true' && format('-bust-{0}', github.run_id) || '' }}
+          key: vtk-${{ env.VTK_VERSION }}-${{ env.VTK_MODULE_SET }}-linux-x86_64-libcxx${{ inputs.force_rebuild == 'true' && format('-bust-{0}', github.run_id) || '' }}
 
       - name: Install build dependencies
         if: steps.cache.outputs.cache-hit != 'true'
