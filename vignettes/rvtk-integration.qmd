@@ -34,10 +34,12 @@ The guarantees on offer are deliberately layered:
    round-trips its real VTK files.
 3. **CRAN-checker environments** ([`prebuilt-audit.yaml`]) replicate the
    exact containers CRAN uses for Linux aarch64 and musl, where hosted GitHub
-   runners cannot exercise the archives.
+   runners cannot exercise the archives — plus a dedicated regression leg for
+   the riot#27 platform (Ubuntu 22.04 aarch64) and a Fedora clang + libc++
+   leg for CRAN's fedora-clang flavor.
 4. **Archive-level gates** inside [`build-vtk-libs.yml`] run before any
-   archive is packaged: a whole-archive link, a macOS deployment-target check,
-   and a libc++-ABI check.
+   archive is packaged: a whole-archive link, a per-architecture macOS
+   deployment-target check, and a libc++-ABI check.
 
 ## The minimal consumer: `downstream-check.yaml`
 
@@ -160,26 +162,46 @@ tinytest suite.
 
 ## CRAN checker environments: `prebuilt-audit.yaml`
 
-File: `.github/workflows/prebuilt-audit.yaml` (244 lines).
+File: `.github/workflows/prebuilt-audit.yaml` (518 lines).
 
 Three of the eight archives — darwin-x86\_64, linux-aarch64, and musl — cannot
 be exercised on hosted GitHub runners (`build-vtk-libs.yml` itself notes this
 for the musl job, which has to run `docker run alpine:3.22` rather than a
 `container:` job because Actions' Node.js runtime is glibc-linked). The
-`prebuilt-audit` workflow replicates the two CRAN checker environments that
-use those archives:
+`prebuilt-audit` workflow replicates the CRAN checker environments that use
+those archives, plus two ABI-regression guards that hosted runners *can* run
+but that represent real CRAN flavors:
 
-1. **Linux aarch64** (`prebuilt-audit.yaml:36–131`) — runs on
-   `ubuntu-24.04-arm` inside `ghcr.io/r-devel/rcheckserver/ubuntu:latest`, the
-   exact image CRAN's linux-arm64 checker uses. It builds the rvtk source
-   tarball, installs it, asserts the aarch64 archive was selected, runs the
-   tinytest suite, then compiles, links, and runs a C++ program against the
-   real archives (this is where `vtkCellGridReader` / `IOCellGrid` is baked
-   into the smoke test).
-2. **Linux x86\_64 musl** (`prebuilt-audit.yaml:140–244`) — runs inside
+1. **Linux aarch64, CRAN arm64 checker image** (`prebuilt-audit.yaml:49–152`)
+   — runs on `ubuntu-24.04-arm` inside
+   `ghcr.io/r-devel/rcheckserver/ubuntu:latest`, the exact image CRAN's
+   linux-arm64 checker uses. It builds the rvtk source tarball, installs it,
+   asserts the aarch64 archive was selected, runs the tinytest suite, then
+   compiles, links, and runs a C++ program against the real archives (this is
+   where `vtkCellGridReader` / `IOCellGrid` is baked into the smoke test).
+2. **Linux aarch64, Ubuntu 22.04 — the riot#27 regression leg**
+   (`prebuilt-audit.yaml:166–289`) — runs on an arm64 runner inside
+   `ubuntu:22.04` (GCC 11 / glibc 2.35), builds R 4.6.2 from source (CRAN
+   publishes amd64-only `.deb` binaries, so there is no apt R for arm64
+   Ubuntu), then installs the source tarball, asserts the aarch64 archive was
+   selected, runs the tinytest suite, and compiles/links/runs the same C++
+   smoke program. This leg guards the exact failure tractoverse/riot#27
+   reported: the pre-built aarch64 archive, built on ubuntu-24.04-arm with
+   GCC 13 / glibc 2.39, failed to *load* on Ubuntu 22.04 with an undefined
+   libstdc++ internal symbol (`__try_use_facet`). Now that the archive is
+   built on the ubuntu-22.04 baseline, this leg proves the whole chain on the
+   platform that failed.
+3. **Linux x86\_64 musl** (`prebuilt-audit.yaml:290–395`) — runs inside
    `ghcr.io/bastistician/rcheck-musl:latest` (Alpine, R built against musl).
    Same recipe, asserting the musl archive is selected and that the busybox
    `mktemp` guard from 0.2.0's fix still holds.
+4. **Linux x86\_64 Fedora clang + libc++** (`prebuilt-audit.yaml:396–518`) —
+   runs inside `fedora:latest`, replicating the CRAN
+   `r-devel-linux-x86_64-fedora-clang` flavor's toolchain (clang defaulting to
+   libc++). It forces the same `CXX=clang++ -stdlib=libc++` Makevars CRAN uses,
+   asserts rvtk's `configure` selects the `*-linux-x86_64-libcxx` archive and
+   records `VTK_STDLIB=libc++` in `vtk.conf`, then links/runs the smoke program
+   and asserts the bundled archive is free of libstdc++-ABI symbols.
 
 These legs exercise the configure-time *download* path (plain git fetch +
 `R CMD build`/`INSTALL`), which the other workflows only reach through
@@ -187,27 +209,28 @@ These legs exercise the configure-time *download* path (plain git fetch +
 
 ## How the archives themselves are validated
 
-`build-vtk-libs.yml` (1177 lines) publishes the archives, but it also runs two
-quality gates on every build before packaging (plus the musl-specific guards):
+`build-vtk-libs.yml` (1240 lines) publishes the archives, but it also runs
+quality gates before packaging an archive (plus the musl-specific guards):
 
-- **Whole-archive link check** (Linux job, `build-vtk-libs.yml:641–672`): an
+- **Whole-archive link check** (Linux job, `build-vtk-libs.yml:683–700`): an
   empty `main` linked with `-Wl,--whole-archive` over *every* static library,
   forcing every member object to resolve. This catches any internally
   inconsistent or dead module, including inter-module references that a
   consumer's selective link would never pull in.
-- **macOS deployment-target check** (`build-vtk-libs.yml:427–455` and
-  `533–561`): `otool -l` dumps `LC_BUILD_VERSION` for every member object of
-  every static library and asserts `minos == 13.0`, the
-  `CMAKE_OSX_DEPLOYMENT_TARGET` passed to configure. This is the regression
+- **macOS deployment-target check** (`build-vtk-libs.yml:441–465` and
+  `556–580`): `otool -l` dumps `LC_BUILD_VERSION` for every member object of
+  every static library and asserts `minos` equals the per-architecture
+  `CMAKE_OSX_DEPLOYMENT_TARGET` passed to configure (13.0 for arm64, 11.0 for
+  x86\_64). This is the regression
   guard for rvtk issue #16 (archives built on macOS 26 runners carried
   `minos 26.0` and warned when linked into R packages targeting older macOS).
-- **libc++-ABI check** (libcxx job, `build-vtk-libs.yml:844–885`): the same
+- **libc++-ABI check** (libcxx job, `build-vtk-libs.yml:886–896`): the same
   `__try_use_facet` / `__cxa_call_terminate` scan that `downstream-check`
   re-runs on the downloaded archive, asserted *before* packaging (rvtk issue
   #15).
 - **musl-specific guards**: the Alpine build patches a viskores preprocessor
-  test (`build-vtk-libs.yml:945`) and builds loguru with
-  `-DLOGURU_STACKTRACES=0` (`build-vtk-libs.yml:986`) because
+  test (`build-vtk-libs.yml:981`) and builds loguru with
+  `-DLOGURU_STACKTRACES=0` (`build-vtk-libs.yml:1022`) because
   `LOGURU_STACKTRACES` on POSIX pulls in glibc-only backtrace symbols.
 
 ### What is *not* covered by CI
@@ -231,7 +254,7 @@ built with, and `available_modules()` reports it at run time. The
 `prebuilt-audit` legs add a sixth (`IOCellGrid`). The full 160-library set
 (110 VTK kit modules, `libvtksys`, 23 viskores libraries, and 26 third-party
 libraries) is exercised as a *whole* by the whole-archive link check at build
-time, and per-archive selection is asserted in both `prebuilt-audit` legs.
+time, and per-archive selection is asserted in all four `prebuilt-audit` legs.
 
 ## Summary
 
@@ -242,7 +265,7 @@ This is the integration-testing pyramid rvtk relies on:
 - **real-world proof** on the package that motivated rvtk (`riot-check`,
   11 legs);
 - **environment-exact** replication of the CRAN checkers no hosted runner can
-  reach (`prebuilt-audit`, 2 legs); and
+  reach (`prebuilt-audit`, 4 legs); and
 - **build-time gates** that refuse to publish an archive that would fail any
   of the above (`build-vtk-libs`).
 

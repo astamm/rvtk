@@ -46,7 +46,11 @@ the matching Linux archive automatically.
 > should use a matching toolchain: linking the libstdc++ archive with
 > Clang `-stdlib=libc++` fails to load with an undefined
 > `__try_use_facet` symbol, and linking with a much newer GCC than the
-> build toolchain may fail with `__cxa_call_terminate`. On Linux x86_64,
+> build toolchain may fail with `__cxa_call_terminate`. On Linux, both
+> default (libstdc++) archives — x86_64 and aarch64 — are built on an
+> **Ubuntu 22.04 baseline** (GCC 11 / glibc 2.35), so a single archive
+> loads on Ubuntu 22.04 and 24.04 (a newer runtime loads objects
+> compiled against an older baseline; not vice versa). On Linux x86_64,
 > `configure` detects which standard library the compiler targets and
 > downloads the matching archive; on other platforms, install a system
 > VTK (e.g. via Homebrew or apt) if your toolchain cannot match the
