@@ -1,3 +1,13 @@
+# rvtk (development version)
+
+### Internal changes
+
+* Documentation: the vignettes and README now describe the 0.3.1 build
+  baselines (Ubuntu 22.04 / GCC 11 / glibc 2.35 for both Linux libstdc++
+  archives, per-architecture macOS deployment targets of 13.0 for arm64 and
+  11.0 for x86_64), the four CRAN checker environments replicated by
+  `prebuilt-audit`, and refreshed `build-vtk-libs` gate anchors.
+
 # rvtk 0.3.1
 
 ### Bug fixes
