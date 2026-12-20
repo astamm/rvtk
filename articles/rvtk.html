@@ -22,7 +22,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">rvtk</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.1.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -136,19 +136,19 @@
 <td>macOS arm64</td>
 <td>static <code>.a</code>
 </td>
-<td>Apple Clang / libc++</td>
+<td>Apple Clang / libc++; deployment target 13.0</td>
 </tr>
 <tr class="even">
 <td>macOS x86_64</td>
 <td>static <code>.a</code>
 </td>
-<td>Apple Clang / libc++</td>
+<td>Apple Clang / libc++; deployment target 11.0</td>
 </tr>
 <tr class="odd">
 <td>Linux x86_64 (glibc)</td>
 <td>static <code>.a</code>
 </td>
-<td>GCC / libstdc++</td>
+<td>GCC / libstdc++, built on Ubuntu 22.04 (GCC 11 / glibc 2.35)</td>
 </tr>
 <tr class="even">
 <td>Linux x86_64 (glibc, libc++)</td>
@@ -167,12 +167,12 @@
 <td>Linux aarch64</td>
 <td>static <code>.a</code>
 </td>
-<td></td>
+<td>GCC / libstdc++, built on Ubuntu 22.04 (GCC 11 / glibc 2.35)</td>
 </tr>
 <tr class="odd">
 <td>Windows x64</td>
 <td>static <code>.a</code> (default) or shared DLLs (<code>VTK_LINK_TYPE=shared</code>)</td>
-<td></td>
+<td>Rtools45 MinGW</td>
 </tr>
 </tbody>
 </table>
@@ -186,15 +186,20 @@
 <p>Each pre-built archive is compiled with the platform’s default C++ toolchain, so downstream packages must link with a compatible C++ runtime. VTK headers pull in <code>&lt;vector&gt;</code>, <code>&lt;string&gt;</code>, etc., and the statically linked archives embed the C++ standard library symbols they reference (in particular the third-party objects such as <code>libvtkscn</code> that are always linked), so mixing runtimes at load time fails with an undefined symbol:</p>
 <ul>
 <li>
-<strong>Linux x86_64 (glibc).</strong> Two variants are shipped: the default archive is compiled with <strong>GCC and libstdc++</strong>; a second archive, suffixed <code>-linux-x86_64-libcxx</code>, is compiled with Clang <code>-stdlib=libc++</code> for toolchains that target libc++ (CRAN’s <code>r-devel-linux-x86_64-fedora-clang</code> flavor compiles packages with clang and defaults to libc++). rvtk’s <code>configure</code> detects which standard library the build compiler targets and downloads the matching archive automatically; a manual install can force the choice with <code>CXX</code> (or <code>R_MAKEVARS_USER</code>).</li>
+<strong>Linux x86_64 (glibc) and Linux aarch64.</strong> Both default (libstdc++) archives are now compiled on an <strong>Ubuntu 22.04 baseline</strong> (GCC 11 / glibc 2.35). This is deliberate: an archive built with a newer toolchain (e.g. Ubuntu 24.04’s GCC 13 / glibc 2.39) fails to <em>load</em> when linked into a package on an older distribution — the <code>libstdc++</code> and <code>glibc</code> symbols it embeds are too new. Building on the oldest LTS baseline GitHub hosts keeps a single archive loadable on 22.04 <em>and</em> 24.04 (a newer runtime loads objects compiled against an older one; not vice versa).
+<ul>
 <li>
-<strong>macOS.</strong> The archives are compiled with the default Apple Clang toolchain, which targets <strong>libc++</strong> (symbols land in the <code>std::__1</code> namespace). Do not force <code>-stdlib=libstdc++</code> when linking them: the libstdc++-built objects will not interoperate.</li>
+<strong>Libc++ variant.</strong> A second Linux x86_64 archive, suffixed <code>-linux-x86_64-libcxx</code>, is compiled with Clang <code>-stdlib=libc++</code> for toolchains that target libc++ (CRAN’s <code>r-devel-linux-x86_64-fedora-clang</code> flavor compiles packages with clang and defaults to libc++). rvtk’s <code>configure</code> detects which standard library the build compiler targets and downloads the matching archive automatically; a manual install can force the choice with <code>CXX</code> (or <code>R_MAKEVARS_USER</code>).</li>
+</ul>
+</li>
+<li>
+<strong>macOS.</strong> The archives are compiled with the default Apple Clang toolchain, which targets <strong>libc++</strong> (symbols land in the <code>std::__1</code> namespace). Do not force <code>-stdlib=libstdc++</code> when linking them: the libstdc++-built objects will not interoperate. Deployment targets are set per architecture — <strong>13.0 for arm64</strong>, <strong>11.0 for x86_64</strong> — so the archives link without “built for newer macOS version” warnings into R binaries targeting those OS versions (CRAN’s <code>r-release-macos-x86_64</code> flavor builds R for macOS 11; the arm64 flavor targets macOS 13).</li>
 <li>
 <strong>Much newer GCC than the build toolchain.</strong> Even a matching libstdc++/GCC pairing can fail if the downstream compiler release changed the <code>libstdc++</code> ABI stub; the failure shows up at load time as an undefined <code>__cxa_call_terminate</code>. Match the compiler generation, or install a system VTK (via Homebrew, apt, …) and rvtk will link that instead.</li>
 <li>
 <strong>Musl/Alpine and Windows.</strong> Built with the platform’s native C++ toolchain (musl’s GCC libstdc++; Rtools45 MinGW on Windows); link with the matching R toolchain for the platform.</li>
 </ul>
-<p>The macOS archives are compiled with <code>-DCMAKE_OSX_DEPLOYMENT_TARGET=13.0</code> and are compatible with macOS 13 and newer.</p>
+<p>The macOS archives are compiled with per-architecture <code>-DCMAKE_OSX_DEPLOYMENT_TARGET</code> values (13.0 for arm64, 11.0 for x86_64) and are compatible with macOS 13 and newer on Apple Silicon, and macOS 11 and newer on Intel.</p>
 </section><section class="level3"><h3 id="memory-checkers">Memory checkers<a class="anchor" aria-label="anchor" href="#memory-checkers"></a>
 </h3>
 <p>A minimal downstream program that reads a VTK file reports ~1.5 KB “definitely lost” under Valgrind, allocated inside VTK’s pipeline internals (<code>vtkInformation</code>, pipeline executives). This is inherent to the statically linked VTK build and does not indicate a leak in downstream code. A suppression file is shipped at <code>inst/valgrind/vtk.supp</code>; point Valgrind at it (or set <code>_R_CHECK_VALGRIND_SUPPRESSIONS_</code> for <code>R CMD check</code>’s Valgrind leg) to get a clean report. The <code>rvtk-integration</code> vignette discusses how rvtk itself exercises memory-checker legs on CRAN platforms.</p>

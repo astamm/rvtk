@@ -79,13 +79,13 @@ present.
 
 | Platform | Pre-built fallback | Notes |
 |----|----|----|
-| macOS arm64 | static `.a` | Apple Clang / libc++ |
-| macOS x86_64 | static `.a` | Apple Clang / libc++ |
-| Linux x86_64 (glibc) | static `.a` | GCC / libstdc++ |
+| macOS arm64 | static `.a` | Apple Clang / libc++; deployment target 13.0 |
+| macOS x86_64 | static `.a` | Apple Clang / libc++; deployment target 11.0 |
+| Linux x86_64 (glibc) | static `.a` | GCC / libstdc++, built on Ubuntu 22.04 (GCC 11 / glibc 2.35) |
 | Linux x86_64 (glibc, libc++) | static `.a` | Clang `-stdlib=libc++` (selected by `configure`; see ABI note) |
 | Linux x86_64 (musl / Alpine) | static `.a` | headless build: `VTK_USE_X=OFF`, `RenderingOpenGL2=NO` |
-| Linux aarch64 | static `.a` |  |
-| Windows x64 | static `.a` (default) or shared DLLs (`VTK_LINK_TYPE=shared`) |  |
+| Linux aarch64 | static `.a` | GCC / libstdc++, built on Ubuntu 22.04 (GCC 11 / glibc 2.35) |
+| Windows x64 | static `.a` (default) or shared DLLs (`VTK_LINK_TYPE=shared`) | Rtools45 MinGW |
 
 The archives are the same on every platform: the impossible-to-ship
 optional third-party stacks (see below) are disabled in the build, so
@@ -125,19 +125,32 @@ reference (in particular the third-party objects such as `libvtkscn`
 that are always linked), so mixing runtimes at load time fails with an
 undefined symbol:
 
-- **Linux x86_64 (glibc).** Two variants are shipped: the default
-  archive is compiled with **GCC and libstdc++**; a second archive,
-  suffixed `-linux-x86_64-libcxx`, is compiled with Clang
-  `-stdlib=libc++` for toolchains that target libc++ (CRAN’s
-  `r-devel-linux-x86_64-fedora-clang` flavor compiles packages with
-  clang and defaults to libc++). rvtk’s `configure` detects which
-  standard library the build compiler targets and downloads the matching
-  archive automatically; a manual install can force the choice with
-  `CXX` (or `R_MAKEVARS_USER`).
+- **Linux x86_64 (glibc) and Linux aarch64.** Both default (libstdc++)
+  archives are now compiled on an **Ubuntu 22.04 baseline** (GCC 11 /
+  glibc 2.35). This is deliberate: an archive built with a newer
+  toolchain (e.g. Ubuntu 24.04’s GCC 13 / glibc 2.39) fails to *load*
+  when linked into a package on an older distribution — the `libstdc++`
+  and `glibc` symbols it embeds are too new. Building on the oldest LTS
+  baseline GitHub hosts keeps a single archive loadable on 22.04 *and*
+  24.04 (a newer runtime loads objects compiled against an older one;
+  not vice versa).
+  - **Libc++ variant.** A second Linux x86_64 archive, suffixed
+    `-linux-x86_64-libcxx`, is compiled with Clang `-stdlib=libc++` for
+    toolchains that target libc++ (CRAN’s
+    `r-devel-linux-x86_64-fedora-clang` flavor compiles packages with
+    clang and defaults to libc++). rvtk’s `configure` detects which
+    standard library the build compiler targets and downloads the
+    matching archive automatically; a manual install can force the
+    choice with `CXX` (or `R_MAKEVARS_USER`).
 - **macOS.** The archives are compiled with the default Apple Clang
   toolchain, which targets **libc++** (symbols land in the `std::__1`
   namespace). Do not force `-stdlib=libstdc++` when linking them: the
-  libstdc++-built objects will not interoperate.
+  libstdc++-built objects will not interoperate. Deployment targets are
+  set per architecture — **13.0 for arm64**, **11.0 for x86_64** — so
+  the archives link without “built for newer macOS version” warnings
+  into R binaries targeting those OS versions (CRAN’s
+  `r-release-macos-x86_64` flavor builds R for macOS 11; the arm64
+  flavor targets macOS 13).
 - **Much newer GCC than the build toolchain.** Even a matching
   libstdc++/GCC pairing can fail if the downstream compiler release
   changed the `libstdc++` ABI stub; the failure shows up at load time as
@@ -148,9 +161,10 @@ undefined symbol:
   toolchain (musl’s GCC libstdc++; Rtools45 MinGW on Windows); link with
   the matching R toolchain for the platform.
 
-The macOS archives are compiled with
-`-DCMAKE_OSX_DEPLOYMENT_TARGET=13.0` and are compatible with macOS 13
-and newer.
+The macOS archives are compiled with per-architecture
+`-DCMAKE_OSX_DEPLOYMENT_TARGET` values (13.0 for arm64, 11.0 for x86_64)
+and are compatible with macOS 13 and newer on Apple Silicon, and macOS
+11 and newer on Intel.
 
 ### Memory checkers
 
